@@ -76,7 +76,12 @@ MATCH_OVERVIEW = re.compile(
     r"подходит ли (?:этот |данный )?кандидат|потянет ли.{0,45}(?:роль|должность)|"
     r"общ\w+ (?:разбор|картин\w+|вывод)|плюсы.{0,25}минусы|сильные.{0,20}слабые|как выглядит отклик|"
     r"из чего.{0,20}(?:оценк|скор)|"
-    r"почему.{0,55}(?:оценк|соответств|скор)|за что.{0,30}соответств)"
+    r"за что.{0,30}соответств)"
+)
+SCORE_REASON = re.compile(
+    r"^(?:а )?почему (?:именно )?(?:(?:(?:у кандидата|у него|у нее) )?"
+    r"(?:(?:так\w*|высок\w*|низк\w*|пограничн\w*) ){0,2}(?:оценк\w*|скор\w*|балл\w*|соответств\w*)|"
+    r"(?:модель|catboost) (?:дала?|выда\w*|постави\w*|оцени\w*))\b"
 )
 POSITIVE_FACTORS = re.compile(
     r"(?:что (?:повысило|подняло|поддержало) оценку|что (?:за|в пользу)|"
@@ -281,7 +286,7 @@ def _review_sections(query, facts):
     if query in ("что повлияло на оценку", "основные вклады в оценку"):
         limit = 2 if query == "основные вклады в оценку" else 3
         return [("Что повысило оценку модели", strengths[:limit]), ("Что снизило оценку модели", risks[:limit])]
-    if MATCH_OVERVIEW.search(query):
+    if MATCH_OVERVIEW.search(query) or SCORE_REASON.match(query):
         return [
             ("Итог по карточке", ("score", "threshold", "decision")),
             ("Что повысило оценку модели", strengths),
@@ -314,7 +319,12 @@ def _focus_followup(query, history):
             return ("зарплатные ожидания у кандидата" if scope == "card" else "зарплата по вакансии"), scope
         return previous, scope
     if WHY_FOLLOWUP.fullmatch(query):
-        if MATCH_OVERVIEW.search(previous) or re.search(r"(?:оценк|соответств|скор)", previous):
+        if (
+            MATCH_OVERVIEW.search(previous)
+            or SCORE_REASON.match(previous)
+            or previous in ("что повлияло на оценку", "основные вклады в оценку")
+            or re.match(r"^(?:какая|какой|каков[а]?) (?:итогов\w* )?(?:оценк\w*|скор\w*|балл\w*)", previous)
+        ):
             return "основные вклады в оценку", None
         if PAY_TOPIC.search(previous):
             return "как соотносится зарплата и ожидания", None

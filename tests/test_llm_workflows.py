@@ -105,7 +105,7 @@ class LocalLlmWebTests(unittest.TestCase):
         }).json()
         for question in (
             "Какой ИНН у компании?", "Какой точный адрес офиса?",
-            "Каков общий опыт у кандидата?",
+            "Каков общий опыт у кандидата?", "Почему комиссия поставила такую оценку?",
         ):
             with self.subTest(question=question), patch.object(self.provider, "structured_reply") as reply:
                 response = self.client.post("/api/card/chat", json={
@@ -116,6 +116,12 @@ class LocalLlmWebTests(unittest.TestCase):
                 self.assertEqual(response.json()["answer"], NO_ANSWER)
                 self.assertEqual(response.json()["sources"], [])
                 reply.assert_not_called()
+        follow_up = self.client.post("/api/card/chat", json={
+            "chat_id": result["chat_id"], "question": "А почему?",
+            "history": [{"question": "Почему комиссия поставила такую оценку?"}],
+        }).json()
+        self.assertEqual(follow_up["answer"], NO_ANSWER)
+        self.assertEqual(follow_up["sources"], [])
 
     def test_chat_explains_both_sides_of_a_high_score(self):
         result = self.client.post("/api/card/custom", json={
@@ -139,6 +145,11 @@ class LocalLlmWebTests(unittest.TestCase):
         self.assertIn("Что повысило оценку модели", follow_up["answer"])
         self.assertIn("Что снизило оценку модели", follow_up["answer"])
         self.assertNotIn("Итог по карточке", follow_up["answer"])
+        why_model = self.client.post("/api/card/chat", json={
+            "chat_id": result["chat_id"], "question": "Почему модель поставила такую оценку?",
+        }).json()
+        self.assertIn("Что повысило оценку модели", why_model["answer"])
+        self.assertIn("Что снизило оценку модели", why_model["answer"])
 
     def test_chat_compares_budget_with_expectations(self):
         result = self.client.post("/api/card/custom", json={
