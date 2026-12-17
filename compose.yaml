@@ -1,0 +1,134 @@
+services:
+  frontend:
+    build:
+      context: .
+      target: frontend
+    ports:
+      - "127.0.0.1:${RECRUITMENT_PORT:-8080}:8080"
+    depends_on:
+      ml-inference:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - web
+
+  ml-inference:
+    build:
+      context: .
+      target: inference
+    init: true
+    stop_grace_period: 25s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      object-storage:
+        condition: service_healthy
+    environment:
+      RECRUITMENT_LLM_ENABLED: "${RECRUITMENT_LLM_ENABLED:-1}"
+      RECRUITMENT_LOCAL_LLM_BASE_URL: "${RECRUITMENT_LOCAL_LLM_BASE_URL-http://llm:8080/v1}"
+      RECRUITMENT_LOCAL_LLM_MODEL: "${RECRUITMENT_LOCAL_LLM_MODEL:-recruitment-qwen}"
+      RECRUITMENT_LLM_BASE_URL: "${RECRUITMENT_LLM_BASE_URL:-https://api.openai.com/v1}"
+      RECRUITMENT_LLM_MODEL: "${RECRUITMENT_LLM_MODEL:-}"
+      RECRUITMENT_LLM_API_KEY: "${RECRUITMENT_LLM_API_KEY:-}"
+      RECRUITMENT_DB_HOST: postgres
+      RECRUITMENT_DB_NAME: "${RECRUITMENT_DB_NAME:-recruitment}"
+      RECRUITMENT_DB_USER: "${RECRUITMENT_DB_USER:-recruitment}"
+      RECRUITMENT_DB_PASSWORD: "${RECRUITMENT_DB_PASSWORD:-recruitment-local-db}"
+      RECRUITMENT_S3_ENDPOINT: "${RECRUITMENT_S3_ENDPOINT:-http://object-storage:8333}"
+      RECRUITMENT_S3_BUCKET: "${RECRUITMENT_S3_BUCKET:-recruitment-resumes}"
+      RECRUITMENT_S3_ACCESS_KEY: "${RECRUITMENT_S3_ACCESS_KEY:-recruitment-local}"
+      RECRUITMENT_S3_SECRET_KEY: "${RECRUITMENT_S3_SECRET_KEY:-recruitment-local-objects}"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - web
+      - inference
+      - storage
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    init: true
+    environment:
+      LLAMA_CACHE: /models
+    command:
+      - --hf-repo
+      - Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M
+      - --alias
+      - recruitment-qwen
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ctx-size
+      - "8192"
+      - --parallel
+      - "1"
+      - --threads
+      - "4"
+    volumes:
+      - llm_models:/models
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 180s
+      retries: 12
+    networks:
+      - inference
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: "${RECRUITMENT_DB_NAME:-recruitment}"
+      POSTGRES_USER: "${RECRUITMENT_DB_USER:-recruitment}"
+      POSTGRES_PASSWORD: "${RECRUITMENT_DB_PASSWORD:-recruitment-local-db}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      start_period: 20s
+      retries: 12
+    networks:
+      - storage
+
+  object-storage:
+    image: chrislusf/seaweedfs:4.58
+    command: ["mini", "-dir=/data", "-admin.allowInsecureBind=false", "-webdav.allowInsecureBind=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: "${RECRUITMENT_S3_ACCESS_KEY:-recruitment-local}"
+      AWS_SECRET_ACCESS_KEY: "${RECRUITMENT_S3_SECRET_KEY:-recruitment-local-objects}"
+      S3_BUCKET: "${RECRUITMENT_S3_BUCKET:-recruitment-resumes}"
+    volumes:
+      - s3_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      start_period: 20s
+      retries: 12
+    networks:
+      - storage
+
+networks:
+  web:
+  inference:
+  storage:
+    internal: true
+
+volumes:
+  llm_models:
+  postgres_data:
+  s3_data:

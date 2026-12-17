@@ -1,0 +1,7 @@
+# Retain the previous explicit command for running the local Qwen demo.
+services:
+  ml-inference:
+    environment:
+      RECRUITMENT_LLM_ENABLED: "1"
+      RECRUITMENT_LOCAL_LLM_BASE_URL: http://llm:8080/v1
+      RECRUITMENT_LOCAL_LLM_MODEL: recruitment-qwen

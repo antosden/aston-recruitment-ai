@@ -1,0 +1,14 @@
+pandas==3.0.1
+numpy==2.3.5
+matplotlib==3.11.2
+scikit-learn==1.9.1
+catboost==1.2.10
+shap==0.54.1
+joblib==1.6.0
+fastapi==0.168.1
+uvicorn==0.57.0
+defusedxml==0.7.1
+pypdf==7.4.1
+snowballstemmer==3.0.1
+psycopg[binary]==3.3.10
+boto3==1.45.2

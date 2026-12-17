@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!deploy/
+!deploy/frontend.conf
+!dataset.zip
+!src/
+!src/**
+src/**/__pycache__/
+src/**/*.pyc
+!models/
+!models/final_catboost.joblib
+!outputs_min/
+!outputs_min/sample_cards.json

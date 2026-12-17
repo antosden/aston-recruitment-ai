@@ -1,0 +1,180 @@
+{
+  "applications": 17455,
+  "candidates": 4635,
+  "vacancies": 160,
+  "unique_pairs": 16058,
+  "positive_share": 0.22371813234030363,
+  "repeated_pairs": 1246,
+  "pairs_with_conflicting_labels": 360,
+  "train_applications": 13961,
+  "test_applications": 3494,
+  "test_rows_with_known_candidate": 3327,
+  "test_rows_with_seen_pair": 48,
+  "test_rows_with_later_resume": 230,
+  "global_shap_mean_absolute": {
+    "spec_match": 0.5771510971085047,
+    "location_ok": 0.4486063500910995,
+    "grade_diff_abs": 0.3529193303520967,
+    "req_coverage": 0.3195159997120596,
+    "grade_diff": 0.24095684538610598,
+    "exp_gap": 0.19845303572335957,
+    "req_missing": 0.17821803631900807,
+    "jobs_per_year": 0.14982687201887215,
+    "min_experience_years": 0.14379994352642056,
+    "salary_ratio": 0.1413619683854539,
+    "nice_coverage": 0.09889845449483411,
+    "english_gap": 0.0970371072532208,
+    "exp_ratio": 0.09357515925156468,
+    "is_hot": 0.09040004938229282,
+    "last_job_tenure_months": 0.09002642866408828,
+    "tfidf_sim": 0.08714892166018046,
+    "has_github": 0.08554223730603842,
+    "resume_len": 0.07640034861189553,
+    "grade_num_vac": 0.07316769213335657,
+    "n_skills": 0.07099528391553726,
+    "salary_krub": 0.06957485895813077,
+    "english_ok": 0.061304629677797706,
+    "employment_gap_months": 0.049245072863048946,
+    "grade_num_cand": 0.04037827230627657,
+    "exp_years": 0.034443727141512885,
+    "format_ok": 0.03361128419516245,
+    "english_num": 0.03124343880000907,
+    "n_jobs": 0.030349409048442567,
+    "title_sim": 0.029588090739527204,
+    "relocation_ready": 0.02765441901411336,
+    "certificates_count": 0.02447080112037322,
+    "same_city": 0.014580706478383835
+  },
+  "bias": {
+    "gender": [
+      {
+        "group": "Ж",
+        "n": 757,
+        "positive_share": 0.23513870541611626,
+        "recommended_share": 0.31968295904887717,
+        "tpr": 0.8089887640449438,
+        "fpr": 0.1692573402417962
+      },
+      {
+        "group": "М",
+        "n": 2579,
+        "positive_share": 0.25591314462970144,
+        "recommended_share": 0.3687475765800698,
+        "tpr": 0.7954545454545454,
+        "fpr": 0.22199062011464304
+      },
+      {
+        "group": "нет данных",
+        "n": 158,
+        "positive_share": 0.22784810126582278,
+        "recommended_share": 0.34810126582278483,
+        "tpr": 0.8333333333333334,
+        "fpr": 0.20491803278688525
+      }
+    ],
+    "age_group": [
+      {
+        "group": "(18.0, 25.0]",
+        "n": 515,
+        "positive_share": 0.18058252427184465,
+        "recommended_share": 0.21553398058252426,
+        "tpr": 0.6774193548387096,
+        "fpr": 0.11374407582938388
+      },
+      {
+        "group": "(25.0, 30.0]",
+        "n": 1222,
+        "positive_share": 0.26432078559738137,
+        "recommended_share": 0.3862520458265139,
+        "tpr": 0.8111455108359134,
+        "fpr": 0.2335928809788654
+      },
+      {
+        "group": "(30.0, 35.0]",
+        "n": 724,
+        "positive_share": 0.31767955801104975,
+        "recommended_share": 0.425414364640884,
+        "tpr": 0.8043478260869565,
+        "fpr": 0.24898785425101214
+      },
+      {
+        "group": "(35.0, 40.0]",
+        "n": 242,
+        "positive_share": 0.23140495867768596,
+        "recommended_share": 0.34710743801652894,
+        "tpr": 0.8214285714285714,
+        "fpr": 0.20430107526881722
+      },
+      {
+        "group": "(40.0, 50.0]",
+        "n": 289,
+        "positive_share": 0.2041522491349481,
+        "recommended_share": 0.33217993079584773,
+        "tpr": 0.8305084745762712,
+        "fpr": 0.20434782608695654
+      },
+      {
+        "group": "(50.0, 70.0]",
+        "n": 95,
+        "positive_share": 0.18947368421052632,
+        "recommended_share": 0.3368421052631579,
+        "tpr": 0.8333333333333334,
+        "fpr": 0.22077922077922077
+      },
+      {
+        "group": "нет данных",
+        "n": 407,
+        "positive_share": 0.2334152334152334,
+        "recommended_share": 0.35626535626535627,
+        "tpr": 0.8315789473684211,
+        "fpr": 0.21153846153846154
+      }
+    ],
+    "country": [
+      {
+        "group": "BY",
+        "n": 330,
+        "positive_share": 0.24242424242424243,
+        "recommended_share": 0.39090909090909093,
+        "tpr": 0.7875,
+        "fpr": 0.264
+      },
+      {
+        "group": "RU",
+        "n": 3164,
+        "positive_share": 0.2509481668773704,
+        "recommended_share": 0.3536662452591656,
+        "tpr": 0.801007556675063,
+        "fpr": 0.20379746835443038
+      }
+    ]
+  },
+  "fp_comment_counts": {
+    "нет данных": 180,
+    "Переквалифицирован": 55,
+    "Слабое резюме": 46,
+    "Не вышел на связь": 46,
+    "Недостаточно опыта": 45
+  },
+  "fn_low_required_coverage_share": 0.4057142857142857,
+  "effect_scenario": {
+    "assumed_annual_unique_pairs": 16058,
+    "assumed_minutes_saved_per_covered_pair": 4,
+    "assumed_share_of_pairs_with_savings": 0.7,
+    "business_hours_saved": 749.3733333333332,
+    "sensitivity_covered_share": [
+      {
+        "covered_share": 0.56,
+        "hours_saved": 599.4986666666667
+      },
+      {
+        "covered_share": 0.7,
+        "hours_saved": 749.3733333333332
+      },
+      {
+        "covered_share": 0.84,
+        "hours_saved": 899.2479999999999
+      }
+    ]
+  }
+}

@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Скрининг — Recruitment AI</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#app-main">К основному содержимому</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Кабинет рекрутера">
+      <a class="brand" href="/" data-page aria-label="Recruitment AI, главная">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Recruitment <strong>AI</strong></span>
+      </a>
+      <nav class="navigation" aria-label="Разделы сервиса">
+        <a href="/" class="nav-link" data-page aria-current="page">
+          <span class="nav-icon icon-screening" aria-hidden="true"></span><span>Скрининг</span>
+        </a>
+        <a href="/card" class="nav-link" data-page>
+          <span class="nav-icon icon-card" aria-hidden="true"></span><span>Карточка</span>
+        </a>
+        <a href="/history" class="nav-link" id="history-link" data-page hidden>
+          <span class="nav-icon icon-history" aria-hidden="true"></span><span>История</span>
+        </a>
+        <a href="/examples" class="nav-link" data-page>
+          <span class="nav-icon icon-examples" aria-hidden="true"></span><span>Примеры</span>
+        </a>
+        <a href="/architecture" class="nav-link" data-page>
+          <span class="nav-icon icon-architecture" aria-hidden="true"></span><span>Архитектура</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer" id="catalog-info" hidden>
+        <span class="sidebar-caption">Справочник демо</span>
+        <dl>
+          <div><dt>Кандидаты</dt><dd id="candidate-count"></dd></div>
+          <div><dt>Вакансии</dt><dd id="vacancy-count"></dd></div>
+        </dl>
+      </div>
+    </aside>
+
+    <div class="canvas">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <span class="workspace-name">Кабинет рекрутера</span>
+          <span class="dataset">Локальный прототип</span>
+        </div>
+      </header>
+      <main id="app-main">
+        <noscript><p class="status">Для оценки отклика включите JavaScript в браузере.</p></noscript>
+        <section id="screening-page" aria-labelledby="screening-title">
+          <header class="intro">
+            <h1 id="screening-title" tabindex="-1">Скрининг</h1>
+            <p>Выберите источник данных отдельно для кандидата и вакансии.</p>
+          </header>
+
+          <div class="screening-layout">
+            <div class="panel controls">
+              <form id="pair-form" class="evaluation-form">
+                <p id="catalog-status" class="status" role="status">Загружаем справочник…</p>
+                <div class="pair-sources">
+                  <section class="source-panel" aria-labelledby="candidate-heading">
+                    <h2 id="candidate-heading">Кандидат</h2>
+                    <fieldset class="mode-switch">
+                      <legend class="sr-only">Источник резюме</legend>
+                      <label class="mode-option">
+                        <input type="radio" name="candidate_source" value="catalog" checked>
+                        <span>Из справочника</span>
+                      </label>
+                      <label class="mode-option">
+                        <input type="radio" name="candidate_source" value="custom">
+                        <span>Своё резюме</span>
+                      </label>
+                    </fieldset>
+                    <fieldset class="source-fields" id="candidate-catalog-fields">
+                      <label for="candidate">ID кандидата
+                        <input id="candidate" list="candidates" placeholder="Например, C00023"
+                               autocomplete="off" maxlength="24" required>
+                      </label>
+                      <datalist id="candidates"></datalist>
+                    </fieldset>
+                    <fieldset class="source-fields" id="candidate-custom-fields" hidden disabled>
+                      <div class="resume-import">
+                        <div id="resume-upload" class="resume-upload" hidden>
+                          <input class="sr-only" type="file" id="resume-file" accept=".docx,.pdf"
+                                 aria-describedby="resume-upload-hint">
+                          <label class="secondary resume-trigger" for="resume-file">Загрузить резюме</label>
+                          <span class="hint" id="resume-upload-hint">DOCX или PDF до 8 МБ</span>
+                        </div>
+                        <p id="resume-manual-hint" class="hint">Для загрузки файла нужен запуск с локальной LLM.</p>
+                        <p id="resume-status" class="status" role="status" hidden></p>
+                        <div id="resume-attachment" class="resume-attachment" hidden>
+                          <span id="resume-filename"></span>
+                          <button type="button" class="secondary" id="detach-resume">Отвязать файл</button>
+                        </div>
+                      </div>
+                      <label>Должность кандидата
+                        <input name="candidate.position" maxlength="120" placeholder="Например, Python-разработчик" required>
+                      </label>
+                      <label>Профессиональный опыт
+                        <textarea name="candidate.resume" maxlength="8000" rows="5"
+                                  placeholder="Задачи, проекты, технологии и результаты работы" required></textarea>
+                      </label>
+                      <label>Навыки кандидата <span class="optional">(необязательно)</span>
+                        <input name="candidate.skills" maxlength="1200" placeholder="Python, SQL, Docker">
+                      </label>
+                      <details class="additional-fields">
+                        <summary>Дополнительные поля кандидата</summary>
+                        <div class="additional-inputs">
+                          <label>Опыт кандидата, лет
+                            <input type="number" name="candidate.experience_years" min="0" max="30" step="0.1">
+                          </label>
+                          <label>Грейд кандидата
+                            <select name="candidate.grade">
+                              <option value="">Не указан</option><option>Junior</option><option>Middle</option>
+                              <option>Senior</option><option>Lead</option>
+                            </select>
+                          </label>
+                          <label>Английский кандидата
+                            <select name="candidate.english">
+                              <option value="">Не указан</option><option value="нет">Нет</option><option>A1</option>
+                              <option>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option>
+                            </select>
+                          </label>
+                          <label>Город кандидата
+                            <input name="candidate.city" maxlength="80">
+                          </label>
+                          <label>Предпочитаемый формат
+                            <select name="candidate.work_format">
+                              <option value="">Не указан</option><option value="Удаленно">Удалённо</option>
+                              <option>Гибрид</option><option>Офис</option><option>Любой</option>
+                            </select>
+                          </label>
+                          <label>Ожидания по зарплате, тыс. ₽
+                            <input type="number" name="candidate.salary_krub" min="1" max="10000" step="0.1">
+                          </label>
+                        </div>
+                      </details>
+                    </fieldset>
+                  </section>
+
+                  <section class="source-panel" aria-labelledby="vacancy-heading">
+                    <h2 id="vacancy-heading">Вакансия</h2>
+                    <fieldset class="mode-switch">
+                      <legend class="sr-only">Источник вакансии</legend>
+                      <label class="mode-option">
+                        <input type="radio" name="vacancy_source" value="catalog" checked>
+                        <span>Из справочника</span>
+                      </label>
+                      <label class="mode-option">
+                        <input type="radio" name="vacancy_source" value="custom">
+                        <span>Своя вакансия</span>
+                      </label>
+                    </fieldset>
+                    <fieldset class="source-fields" id="vacancy-catalog-fields">
+                      <label for="vacancy">Вакансия из справочника
+                        <select id="vacancy" required><option value="">Выберите вакансию</option></select>
+                      </label>
+                    </fieldset>
+                    <fieldset class="source-fields" id="vacancy-custom-fields" hidden disabled>
+                      <label>Название вакансии
+                        <input name="vacancy.title" maxlength="120" placeholder="Например, Middle Python-разработчик" required>
+                      </label>
+                      <label>Описание вакансии
+                        <textarea name="vacancy.description" maxlength="8000" rows="5"
+                                  placeholder="Обязанности и профессиональные требования" required></textarea>
+                      </label>
+                      <label>Обязательные навыки
+                        <input name="vacancy.required_skills" maxlength="1200" placeholder="Python, PostgreSQL, Docker" required>
+                      </label>
+                      <details class="additional-fields">
+                        <summary>Дополнительные поля вакансии</summary>
+                        <div class="additional-inputs">
+                          <label>Минимальный опыт, лет
+                            <input type="number" name="vacancy.experience_years" min="0" max="30" step="0.1">
+                          </label>
+                          <label>Грейд вакансии
+                            <select name="vacancy.grade">
+                              <option value="">Не указан</option><option>Junior</option><option>Middle</option>
+                              <option>Senior</option><option>Lead</option>
+                            </select>
+                          </label>
+                          <label>Английский по вакансии
+                            <select name="vacancy.english">
+                              <option value="">Не указан</option><option value="нет">Без требования</option>
+                              <option value="a2">A2</option><option value="b1">B1</option><option value="b2">B2</option>
+                            </select>
+                          </label>
+                          <label>Город вакансии
+                            <input name="vacancy.city" maxlength="80">
+                          </label>
+                          <label>Формат вакансии
+                            <select name="vacancy.work_format">
+                              <option value="">Не указан</option><option value="Удаленно">Удалённо</option>
+                              <option>Гибрид</option><option>Офис</option>
+                            </select>
+                          </label>
+                          <div class="salary-range">
+                            <label>Зарплата от, тыс. ₽
+                              <input type="number" name="vacancy.salary_from" min="1" max="10000" step="0.1">
+                            </label>
+                            <label>Зарплата до, тыс. ₽
+                              <input type="number" name="vacancy.salary_to" min="1" max="10000" step="0.1">
+                            </label>
+                          </div>
+                        </div>
+                      </details>
+                    </fieldset>
+                  </section>
+                </div>
+
+                <p id="custom-note" class="custom-note" hidden>Вводите профессиональные сведения без имени и контактов.</p>
+                <div class="form-actions">
+                  <label for="threshold">Режим порога
+                    <select id="threshold">
+                      <option value="f1">Основной</option>
+                      <option value="strict">Строгий</option>
+                    </select>
+                  </label>
+                  <button type="submit" id="submit" class="primary" disabled>
+                    Оценить отклик <span class="button-arrow" aria-hidden="true">→</span>
+                  </button>
+                </div>
+              </form>
+              <p id="screening-status" class="status form-status" role="status" hidden></p>
+            </div>
+
+            <aside class="panel next-card">
+              <h2>Быстрый старт</h2>
+              <p>В «Примерах» можно запустить один из трёх откликов и сразу увидеть карточку.</p>
+              <a class="secondary" href="/examples" data-page>Открыть примеры <span aria-hidden="true">→</span></a>
+            </aside>
+          </div>
+        </section>
+
+        <section id="card-page" aria-labelledby="card-title" hidden>
+          <header class="intro">
+            <h1 id="card-title" tabindex="-1">Карточка кандидата</h1>
+            <p>Итог оценки, вклады модели и данные для проверки рекрутером.</p>
+          </header>
+          <div id="card-empty" class="panel empty-card">
+            <h2>Карточка появится после оценки</h2>
+            <p>Выберите пару на экране скрининга или запустите готовый пример.</p>
+            <div class="form-actions">
+              <a class="primary" href="/" data-page>Оценить отклик</a>
+              <a class="secondary" href="/examples" data-page>Открыть примеры</a>
+            </div>
+          </div>
+          <p id="card-load-status" class="status" role="status" hidden></p>
+          <div id="card-layout" class="card-layout" hidden>
+          <section id="results" class="panel results" aria-label="Результат оценки">
+            <p id="card-notice" class="status" role="status" hidden></p>
+            <article id="card">
+              <header class="result-heading">
+                <div>
+                  <p id="pair-meta" class="pair-meta"></p>
+                  <h2 id="vacancy-title"></h2>
+                </div>
+                <button type="button" class="secondary" id="download">
+                  <span class="download-icon" aria-hidden="true">↓</span> Скачать JSON
+                </button>
+              </header>
+
+              <div class="score-area">
+                <div class="score-details">
+                  <p class="score-label">Вероятность пройти скрининг</p>
+                  <p id="decision" class="decision"></p>
+                  <p id="threshold-value" class="threshold-value"></p>
+                </div>
+                <div id="score-ring" class="score-ring" aria-hidden="true">
+                  <span id="score" class="score"></span>
+                </div>
+                <meter id="meter" class="sr-only" min="0" max="1" value="0"
+                       aria-label="Вероятность пройти скрининг"></meter>
+              </div>
+
+              <section class="recommendation" aria-labelledby="recommendation-title">
+                <span class="recommendation-mark" aria-hidden="true">↳</span>
+                <div>
+                  <h3 id="recommendation-title">Что проверить рекрутеру</h3>
+                  <p id="recommendation"></p>
+                </div>
+              </section>
+
+              <section aria-labelledby="explanation-title">
+                <header class="section-header">
+                  <h3 id="explanation-title">Факторы оценки</h3>
+                  <p class="hint">Вклады SHAP в оценку CatBoost до калибровки.</p>
+                </header>
+                <div class="factor-grid">
+                  <section class="factor-panel factor-positive" aria-labelledby="strengths-title">
+                    <h4 id="strengths-title"><span class="factor-sign" aria-hidden="true">+</span> Повысили оценку</h4>
+                    <ul id="strengths" class="factors"></ul>
+                  </section>
+                  <section class="factor-panel factor-negative" aria-labelledby="risks-title">
+                    <h4 id="risks-title"><span class="factor-sign" aria-hidden="true">−</span> Снизили оценку</h4>
+                    <ul id="risks" class="factors"></ul>
+                  </section>
+                </div>
+              </section>
+
+              <div class="fact-grid">
+                <section aria-labelledby="skills-title">
+                  <h3 id="skills-title">Навыки для проверки</h3>
+                  <ul id="skills" class="skill-list"></ul>
+                  <p id="skills-empty" hidden>Разрывы по списку требований не обнаружены.</p>
+                </section>
+                <section aria-labelledby="salary-title">
+                  <h3 id="salary-title">Зарплатные ожидания</h3>
+                  <p id="salary"></p>
+                </section>
+              </div>
+
+              <section class="saved-result" id="saved-result" aria-labelledby="saved-result-title" hidden>
+                <div class="saved-result-heading">
+                  <div>
+                    <h3 id="saved-result-title">Сохранённая оценка</h3>
+                    <p class="hint" id="saved-result-meta"></p>
+                  </div>
+                  <a class="secondary" id="download-original" hidden>Скачать исходное резюме</a>
+                </div>
+                <details class="additional-fields" id="saved-inputs">
+                  <summary>Резюме и вакансия на момент расчёта</summary>
+                  <div class="saved-inputs-grid">
+                    <section>
+                      <h4>Резюме</h4>
+                      <p class="hint" id="saved-resume-version"></p>
+                      <dl id="saved-resume-fields" class="saved-fields"></dl>
+                    </section>
+                    <section>
+                      <h4>Вакансия</h4>
+                      <p class="hint" id="saved-vacancy-version"></p>
+                      <dl id="saved-vacancy-fields" class="saved-fields"></dl>
+                    </section>
+                  </div>
+                </details>
+              </section>
+
+              <footer class="card-footer">
+                <span id="source"></span>
+                <span>Решение по отклику принимает рекрутер.</span>
+              </footer>
+            </article>
+          </section>
+          <aside class="panel chat-panel" aria-labelledby="chat-title">
+            <header>
+              <h2 id="chat-title">Чат с LLM</h2>
+              <p class="hint">Отвечает по данным вакансии и карточки кандидата.</p>
+            </header>
+            <p id="chat-unavailable" class="hint">Для чата нужен запуск с локальной LLM.</p>
+            <div id="chat-workspace" hidden>
+              <div id="chat-suggestions" class="chat-suggestions">
+                <button type="button" class="chat-suggestion">Что уточнить по навыкам?</button>
+                <button type="button" class="chat-suggestion">Насколько кандидат подходит?</button>
+                <button type="button" class="chat-suggestion">Какие условия вакансии?</button>
+              </div>
+              <div id="chat-messages" class="chat-messages" role="log" aria-label="Сообщения чата"
+                   tabindex="0" hidden></div>
+              <p id="chat-status" class="status" role="status" hidden></p>
+              <form id="chat-form" class="chat-form">
+                <label for="chat-question">Ваш вопрос</label>
+                <textarea id="chat-question" required maxlength="600" rows="2"
+                          placeholder="Например, что спросить на интервью?"></textarea>
+                <button type="submit" class="primary" id="chat-send">Отправить</button>
+              </form>
+            </div>
+          </aside>
+          </div>
+        </section>
+
+        <section id="examples-page" aria-labelledby="examples-title" hidden>
+          <header class="intro">
+            <h1 id="examples-title" tabindex="-1">Готовые примеры</h1>
+            <p>Подберите сценарий. Сервис заново оценит пару на основном пороге и откроет карточку.</p>
+          </header>
+          <p id="examples-status" class="status" role="status">Загружаем примеры…</p>
+          <div id="example-list" class="example-gallery"></div>
+        </section>
+
+        <section id="history-page" aria-labelledby="history-title" hidden>
+          <header class="intro">
+            <h1 id="history-title" tabindex="-1">История оценок</h1>
+            <p>Откройте расчёт, чтобы посмотреть карточку и данные, использованные при оценке.</p>
+          </header>
+          <p id="history-status" class="status" role="status" hidden></p>
+          <div id="history-list" class="history-list"></div>
+          <button type="button" class="secondary" id="history-more" hidden>Показать ещё</button>
+        </section>
+
+        <section id="architecture-page" aria-labelledby="architecture-title" hidden>
+          <header class="intro">
+            <h1 id="architecture-title" tabindex="-1">Архитектура MVP</h1>
+            <p>Приложение и хранилища в Docker Compose.</p>
+          </header>
+          <div class="panel architecture-panel">
+            <ol class="architecture-flow" role="list" aria-label="Контейнеры сервиса">
+              <li>
+                <h2>Фронтенд</h2>
+                <p>Nginx обслуживает страницы и передаёт запросы к API.</p>
+              </li>
+              <li>
+                <h2>ML-инференс</h2>
+                <p>FastAPI рассчитывает оценку CatBoost и вклады SHAP.</p>
+              </li>
+              <li>
+                <h2>LLM</h2>
+                <p>Qwen работает в llama.cpp и получает запросы от ML-инференса.</p>
+              </li>
+            </ol>
+            <div class="architecture-storage">
+              <div><h3>PostgreSQL</h3><p>Версии резюме и вакансий, оценки и карточки.</p></div>
+              <div><h3>S3 · SeaweedFS</h3><p>Оригиналы резюме в DOCX и PDF.</p></div>
+            </div>
+            <p class="architecture-llm"><strong>LLM</strong> извлекает поля резюме и выбирает факты для ответа в чате по данным вакансии и карточки кандидата.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
