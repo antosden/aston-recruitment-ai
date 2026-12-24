@@ -71,6 +71,7 @@ function visibleMatchId() {
 }
 
 function showPage(moveFocus = false) {
+  byId("chat-reader").close();
   const path = pagePath();
   for (const [url, id] of Object.entries(pages)) {
     byId(id).hidden = url !== path;
@@ -383,16 +384,75 @@ function updateControls() {
   }
 }
 
+const interviewHeading = /^(Техническое интервью|Дополнительные навыки|Что ещё уточнить):?$/m;
+
+function renderInterviewPlan(text) {
+  const plan = document.createElement("div");
+  plan.className = "interview-plan";
+  for (const line of text.split("\n").map((part) => part.trim()).filter(Boolean)) {
+    if (line.startsWith("• ")) {
+      if (plan.lastElementChild?.tagName !== "UL") plan.append(document.createElement("ul"));
+      const item = document.createElement("li");
+      item.textContent = line.slice(2);
+      plan.lastElementChild.append(item);
+      continue;
+    }
+    const tag = interviewHeading.test(line) ? "h3" : /^\d+\.\s/.test(line) ? "h4" : "p";
+    const block = document.createElement(tag);
+    if (line.startsWith("В ответе ищите")) block.className = "interview-guide";
+    block.textContent = line;
+    plan.append(block);
+  }
+  return plan;
+}
+
+function openInterviewPlan(plan, text) {
+  const reader = byId("chat-reader");
+  const body = byId("chat-reader-body");
+  const copy = byId("chat-copy");
+  body.replaceChildren(plan.cloneNode(true));
+  setStatus("chat-copy-status", "");
+  copy.hidden = !navigator.clipboard;
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("chat-copy-status", "План скопирован.");
+    } catch {
+      setStatus("chat-copy-status", "Выделите текст плана и скопируйте вручную.", true);
+    }
+  };
+  reader.onclose = () => {
+    copy.onclick = null;
+    body.replaceChildren();
+  };
+  reader.showModal();
+  body.scrollTop = 0;
+}
+
 function addChatMessage(text, fromRecruiter, sources = [], generatedBy = "llm") {
   const bubble = document.createElement("article");
   bubble.className = fromRecruiter ? "chat-message question" : "chat-message";
   const caption = document.createElement("p");
   caption.className = "chat-author";
   caption.textContent = fromRecruiter ? "Вы" : generatedBy === "card" ? "Данные карточки" : "LLM";
-  const message = document.createElement("p");
-  message.className = "chat-text";
-  message.textContent = text;
-  bubble.append(caption, message);
+  bubble.append(caption);
+  if (!fromRecruiter && interviewHeading.test(text)) {
+    caption.textContent = generatedBy === "llm" ? "План с вопросом Qwen" : "План по карточке";
+    const plan = renderInterviewPlan(text);
+    const expand = document.createElement("button");
+    expand.type = "button";
+    expand.className = "chat-expand";
+    expand.textContent = "Развернуть план";
+    expand.setAttribute("aria-haspopup", "dialog");
+    expand.addEventListener("click", () => openInterviewPlan(plan, text));
+    caption.append(expand);
+    bubble.append(plan);
+  } else {
+    const message = document.createElement("p");
+    message.className = "chat-text";
+    message.textContent = text;
+    bubble.append(message);
+  }
   if (sources.length) {
     const details = document.createElement("details");
     const summary = document.createElement("summary");

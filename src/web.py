@@ -192,9 +192,17 @@ def create_app(service=None, provider=None, *, include_frontend=True, archive=No
     async def get_catalog():
         return JSONResponse(app.state.catalog)
 
-    def attach_chat(result, vacancy):
+    def attach_chat(result, vacancy=None, candidate=None):
         if local_provider is not None:
-            result["chat_id"] = app.state.chats.add(match_facts(result["card"], vacancy))
+            if "saved" in result:
+                # Reopen the exact inputs used for this score, even if the catalogue changes.
+                vacancy = result["saved"]["vacancy"]["fields"]
+                candidate = result["saved"]["resume"]["fields"]
+            else:
+                service = app.state.service
+                vacancy = service.vacancy_version(vacancy)[1]
+                candidate = service.resume_version(candidate)[1]
+            result["chat_id"] = app.state.chats.add(match_facts(result["card"], vacancy, candidate))
         return result
 
     async def card_result(card, notice, candidate, vacancy, *, strict, file_id=None):
@@ -208,9 +216,8 @@ def create_app(service=None, provider=None, *, include_frontend=True, archive=No
                 )
             except UnknownResumeFile as error:
                 raise HTTPException(400, str(error)) from error
-            return attach_chat(stored, stored["saved"]["vacancy"]["fields"])
-        details = service.vacancy_details(vacancy) if local_provider is not None and isinstance(vacancy, str) else vacancy
-        return attach_chat({"card": card, "notice": notice}, details)
+            return attach_chat(stored)
+        return attach_chat({"card": card, "notice": notice}, vacancy, candidate)
 
     @app.post("/api/card")
     async def score_catalogue(request: Request):
@@ -266,7 +273,7 @@ def create_app(service=None, provider=None, *, include_frontend=True, archive=No
         result = await run_in_threadpool(require_archive().get_match, archive_id(match_id))
         if result is None:
             raise HTTPException(404, "Оценка не найдена в истории.")
-        return attach_chat(result, result["saved"]["vacancy"]["fields"])
+        return attach_chat(result)
 
     @app.get("/api/history/{match_id}/resume")
     async def archived_resume(match_id: str):

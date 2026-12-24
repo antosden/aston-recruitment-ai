@@ -347,12 +347,12 @@
           <aside class="panel chat-panel" aria-labelledby="chat-title">
             <header>
               <h2 id="chat-title">Чат с LLM</h2>
-              <p class="hint">Отвечает по данным вакансии и карточки кандидата.</p>
+              <p class="hint">Сравнивает резюме с вакансией и помогает подготовиться к интервью.</p>
             </header>
             <p id="chat-unavailable" class="hint">Для чата нужен запуск с локальной LLM.</p>
             <div id="chat-workspace" hidden>
               <div id="chat-suggestions" class="chat-suggestions">
-                <button type="button" class="chat-suggestion">Что уточнить по навыкам?</button>
+                <button type="button" class="chat-suggestion">Что уточнить на техинтервью?</button>
                 <button type="button" class="chat-suggestion">Насколько кандидат подходит?</button>
                 <button type="button" class="chat-suggestion">Какие условия вакансии?</button>
               </div>
@@ -362,10 +362,19 @@
               <form id="chat-form" class="chat-form">
                 <label for="chat-question">Ваш вопрос</label>
                 <textarea id="chat-question" required maxlength="600" rows="2"
-                          placeholder="Например, что спросить на интервью?"></textarea>
+                          placeholder="Например, что снизило оценку?"></textarea>
                 <button type="submit" class="primary" id="chat-send">Отправить</button>
               </form>
             </div>
+            <dialog id="chat-reader" class="chat-reader" aria-labelledby="chat-reader-title">
+              <form method="dialog" class="chat-reader-bar">
+                <h2 id="chat-reader-title">План интервью</h2>
+                <button type="button" class="secondary" id="chat-copy">Скопировать</button>
+                <button class="secondary">Закрыть</button>
+              </form>
+              <p class="hint" id="chat-copy-status" role="status" hidden></p>
+              <div id="chat-reader-body" tabindex="0"></div>
+            </dialog>
           </aside>
           </div>
         </section>

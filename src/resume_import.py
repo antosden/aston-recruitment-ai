@@ -200,6 +200,39 @@ def _salary_krub(source, proposed):
     return None
 
 
+FORMAT_WORDS = {
+    "Офис": r"\b(?:офис\w*|on[- ]?site|office)\b",
+    "Гибрид": r"\b(?:гибрид\w*|hybrid)\b",
+    "Удаленно": r"\b(?:удал[её]н\w*|дистанционн\w*|remote)\b",
+    "Любой": r"\b(?:люб\w*|без разницы|неважно|не важно|any)\b",
+}
+
+
+def explicit_preferences(source, proposed=""):
+    """Use labelled preferences in free text, never an unsupported model default."""
+    city = re.search(
+        r"^(?:город(?: проживания)?|локация|местоположение|city)[ \t]*[:–—-][ \t]*([а-яёa-z .-]{2,80})[ \t]*$",
+        source, re.I | re.M,
+    )
+    location = city[1].strip() if city and not has_protected_text(city[1]) else ""
+    line = re.search(
+        r"^(?:(?:предпочитаемый|желаемый)\s+)?(?:формат|режим|график)(?: работы)?\s*[:–—-]\s*([^\n]+)",
+        source, re.I | re.M,
+    )
+    if line:
+        if re.search(r"\b(?:кроме|не (?:офис|гибрид|удал[её]н)|исключая)", line[1], re.I):
+            return location, ""
+        formats = [mode for mode, pattern in FORMAT_WORDS.items() if re.search(pattern, line[1], re.I)]
+        if len(formats) == 1:
+            return location, formats[0]
+        return location, ""
+    if proposed == "Любой" and re.search(r"\bлюбой (?:формат|режим|график)\b", source, re.I):
+        return location, proposed
+    if proposed in WORK_FORMATS and re.search(FORMAT_WORDS[proposed], source, re.I):
+        return location, proposed
+    return location, ""
+
+
 def extract_candidate(provider, lines):
     proposed = provider.structured_reply(
         [
@@ -217,7 +250,7 @@ def extract_candidate(provider, lines):
     skills = (_quoted_text(item, source, 60) for item in raw_skills[:18]) if isinstance(raw_skills, list) else ()
     grade = proposed.get("grade")
     english = proposed.get("english")
-    work_format = proposed.get("work_format")
+    city, work_format = explicit_preferences("\n".join(lines), proposed.get("work_format"))
     return {
         "position": _quoted_text(proposed.get("position"), source, 120),
         "resume": _selected_experience(proposed.get("experience_lines"), lines),
@@ -225,7 +258,7 @@ def extract_candidate(provider, lines):
         "experience_years": _bounded_number(proposed.get("experience_years"), 0, EXPERIENCE_CAP_MONTHS // 12),
         "grade": _quoted_text(grade, source, 20) if grade in GRADE_ORDER else "",
         "english": _quoted_text(english, source, 5) if english in ENGLISH_LEVELS else "",
-        "city": _quoted_text(proposed.get("city"), source, 80),
-        "work_format": work_format if work_format in (*WORK_FORMATS, "Любой") else "",
+        "city": city or _quoted_text(proposed.get("city"), source, 80),
+        "work_format": work_format,
         "salary_krub": _salary_krub(source, proposed.get("salary_krub")),
     }

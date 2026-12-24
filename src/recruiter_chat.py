@@ -3,11 +3,14 @@
 import re
 import time
 from collections import OrderedDict
+from dataclasses import dataclass
 from secrets import token_urlsafe
 
 from snowballstemmer import stemmer
 
 from .card import factor_phrases, finite_number, safe_text
+from .interview import interview_answer
+from .resume_import import explicit_preferences
 
 CHAT_TTL_SECONDS = 3600
 MAX_CHAT_SESSIONS = 128
@@ -37,7 +40,8 @@ TERM_GROUPS = (
     "зарплата зарплатный оплата вилка оклад вознаграждение зп",
     "оценка скор скоринг метч матч балл вероятность шанс",
     "порог cutoff",
-    "формат удаленка удаленный дистанционный гибрид гибридный офис",
+    "формат режим удаленка удаленный дистанционный гибрид гибридный офис",
+    "город локация расположение",
     "опыт стаж",
     "название должность позиция",
     "навыки технологии стек",
@@ -100,10 +104,6 @@ CONFIRMED_SKILLS = re.compile(
     r"^(?:что (?:уже )?подтвердилось|какие навыки (?:уже )?подтверждены|какие требования (?:уже )?подтверждены)$"
 )
 SKILL_CHECK = re.compile(r"^(?:что уточнить по навыкам|каких навыков не хватает|какие навыки (?:надо|нужно) проверить)$")
-INTERVIEW_CHECK = re.compile(
-    r"^(?:что (?:еще )?(?:стоит |нужно )?(?:уточнить|проверить|спросить)|на что обратить внимание)"
-    r"\s*(?:на интервью|на собеседовании|перед интервью)?$"
-)
 GENERAL_CONDITIONS = re.compile(r"^(?:какие|каковы) условия(?: (?:по вакансии|вакансии|работы))?$")
 WHY_FOLLOWUP = re.compile(r"^(?:а )?почему(?: так| такая оценка)?$")
 EXPLICIT_DETAIL = re.compile(
@@ -196,8 +196,15 @@ def _factor_text(factor):
     return factor_phrases(factor["feature"], factor["label"], value)[0]
 
 
-def match_facts(card, vacancy):
+@dataclass(frozen=True)
+class ChatContext:
+    facts: dict
+    missing_skills: tuple[str, ...]
+
+
+def match_facts(card, vacancy, candidate=None):
     facts = {}
+    candidate = candidate or {}
 
     def add(key, label, value, limit=1200):
         if (value := safe_text(value)) != "unknown":
@@ -217,6 +224,17 @@ def match_facts(card, vacancy):
     salary_to = _number(vacancy.get("salary_to"))
     bounds = [f"{label} {amount} тыс. ₽" for label, amount in (("от", salary_from), ("до", salary_to)) if amount]
     add("vacancy_salary", "Зарплата по вакансии", " ".join(bounds))
+    # Keep only useful professional fields. Never retain the full resume in the chat.
+    city, mode = explicit_preferences(candidate.get("resume") or "")
+    location = safe_text(candidate.get("city") or city)
+    if location.lower() not in ("нет", "-", "—", "не указан", "не указано"):
+        add("candidate_city", "Город кандидата", location, 80)
+    add("candidate_work_format", "Предпочитаемый формат работы",
+        candidate.get("work_format") or candidate.get("desired_format") or mode, 30)
+    add("candidate_english", "Английский в резюме", candidate.get("english") or candidate.get("english_level"), 40)
+    relocation = candidate.get("relocation_ready")
+    if relocation in (0, 1):
+        add("candidate_relocation", "Готовность к переезду", "Да" if relocation else "Нет")
     description = safe_text(vacancy.get("description"))
     for index, excerpt in enumerate(re.split(r"\n+|(?<=[.!?])\s+(?=[А-ЯЁA-Z])", description)):
         label = "Обязанности по вакансии" if DESCRIPTION_DUTIES.match(excerpt.strip()) else "Описание вакансии"
@@ -235,8 +253,14 @@ def match_facts(card, vacancy):
         "В карточке нет разрывов по списку обязательных навыков.",
     )
     add("salary", "Зарплатные ожидания", card["salary_note"])
+    if "salary" not in facts:
+        expected = candidate.get("salary_krub")
+        if finite_number(expected) and expected > 0:
+            add("salary", "Зарплатные ожидания", f"{_number(expected)} тыс. ₽")
+        elif finite_number(candidate.get("desired_salary")) and candidate["desired_salary"] > 0:
+            add("salary", "Зарплатные ожидания", "Указаны в резюме. Сопоставимой вилки нет.")
     add("next_step", "Рекомендация карточки", card["recommendation"])
-    return facts
+    return ChatContext(facts, tuple(card["missing_skills"]))
 
 
 def _render_answer(facts, sections, unanswered, *, generated_by):
@@ -302,8 +326,6 @@ def _review_sections(query, facts):
         return [("Подтверждённое соответствие требованиям", coverage)]
     if SKILL_CHECK.fullmatch(query):
         return [("", ("skills_to_check",))]
-    if INTERVIEW_CHECK.fullmatch(query):
-        return [("Что уточнить на интервью по карточке", tuple(review))]
     if GENERAL_CONDITIONS.fullmatch(query):
         return [("", VACANCY_CONDITIONS)]
     return None
@@ -379,12 +401,29 @@ def _select_sources(provider, facts, searches):
     return [numbered[index] for index in dict.fromkeys(ids)]
 
 
-def answer_question(provider, facts, question, history):
-    query = _normalized(question).rstrip(" .?!")
+def answer_question(provider, context, question, history):
+    facts = context.facts
+    query = " ".join(_normalized(question).split()).rstrip(" .?!")
+    if not EXPLICIT_DETAIL.search(query) and not SKILL_CHECK.fullmatch(query):
+        plan = interview_answer(provider, facts, context.missing_skills, query, history)
+        if plan:
+            return plan
     query, followup_scope = _focus_followup(query, history)
     parts = [part.strip(" ,.") for part in QUESTION_PARTS.split(query) if part.strip(" ,.")]
     sections, unanswered, searches = [], [], []
     for part in parts:
+        about_candidate = followup_scope == "card" or re.search(r"\b(?:кандидат\w*|резюме|у него|у нее)\b", part)
+        if about_candidate and not EXPLICIT_DETAIL.search(part) and "ваканси" not in part:
+            fields = []
+            if re.search(r"\b(?:город\w*|локаци\w*|расположени\w*|где живет|где находится)\b", part):
+                fields.append("candidate_city")
+            if re.search(r"\b(?:формат\w*|режим\w*)\b", part):
+                fields.append("candidate_work_format")
+            if fields:
+                sections.append(("", fields))
+                if any(key not in facts for key in fields):
+                    unanswered.append(part)
+                continue
         review = _review_sections(part, facts)
         if review is not None:
             if any(key in facts for _, keys in review for key in keys):
